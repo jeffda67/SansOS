@@ -1,0 +1,25 @@
+#!/bin/sh
+# live-build chroot hook: performance setup + Flatpak.
+# Runs inside the ISO build, not on a live system.
+# Waydroid is NOT set up here — it is an on-demand pack
+# (scripts/install-pack.sh android). See README.
+# Every step is guarded: a missing tool skips quietly instead
+# of failing the whole ISO build.
+set -e
+
+# zram: compressed RAM swap. Big help on low-RAM PCs.
+if command -v zramctl >/dev/null 2>&1; then
+    systemctl enable zram-tools.service || true
+    echo "SansOS: zram enabled."
+else
+    echo "SansOS: zram-tools not installed, skipping zram setup."
+fi
+
+# Flatpak: add Flathub so Bottles and other apps can be
+# installed at first run. Guarded — no network failure here
+# should break the build.
+if command -v flatpak >/dev/null 2>&1; then
+    flatpak remote-add --if-not-exists flathub \
+        https://dl.flathub.org/repo/flathub.flatpakrepo || true
+    echo "SansOS: Flathub remote added (if network allowed)."
+fi

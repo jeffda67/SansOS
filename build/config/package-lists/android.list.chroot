@@ -1,0 +1,12 @@
+# Android app support: Waydroid — ON-DEMAND PACK, NOT in the base ISO.
+# There is intentionally NO package in this file.
+# Install it on an installed system with:
+#   sudo ./scripts/install-pack.sh android
+# That keeps the base ISO small and avoids bundling a ~1 GB
+# Android image for users who never open an .apk.
+#
+# NOTE FOR WAVE 2: if `waydroid` is not found in Debian 13
+# (trixie) when the pack installer runs, install Waydroid from
+# its own repo in scripts/install-pack.sh instead. Do not guess —
+# read the real error and fix that.
+# Waydroid still needs SSE4.2 — that is Android's requirement, not ours.

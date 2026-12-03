@@ -1,0 +1,27 @@
+#!/bin/sh
+# live-build auto config for SansOS — Debian 13 Trixie minimal, labwc.
+# Lightweight pivot (2026-12-03): NO KDE Plasma. labwc is a light
+# Wayland compositor — low RAM, low GPU, no blur / heavy effects,
+# software-render fallback via Mesa/llvmpipe on old GPUs.
+# Compression is zstd (not xz): faster to decompress, quicker boot.
+# This file is run by `lb config` (via build-iso.sh or the CI workflow).
+# Do NOT run live-build on the small VM: no KVM, ~0.7 GB RAM free.
+set -e
+
+lb config noauto \
+  --distribution trixie \
+  --archive-areas "main contrib non-free non-free-firmware" \
+  --debian-installer live \
+  --debian-installer-gui true \
+  --iso-volume "SansOS" \
+  --iso-application "SansOS" \
+  --iso-publisher "SansOS" \
+  --image-name "sansos" \
+  --architectures amd64 \
+  --linux-flavours amd64 \
+  --bootappend-live "boot=live components quiet splash" \
+  --memtest none \
+  --win32-loader false \
+  --checksums sha256 \
+  --compression zstd \
+  "${@}"

@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Sans Launcher — one launcher for Linux, Windows, Mac and Android apps.
+
+Plain-language router. It looks at the file ending and picks the
+right tool. If that tool is not installed, it says so instead of
+pretending the app opened.
+
+    .deb           -> system installer (pkexec apt install)
+    .AppImage      -> make runnable, then run it
+    .flatpak/.flatpakref -> Flatpak
+    .exe           -> Wine
+    .msi           -> Wine (msiexec /i)
+    .apk           -> Waydroid (waydroid app install)
+    .dmg           -> Darling shell (PREVIEW — most Mac GUI apps do not work)
+    .app (Mac bundle, a folder) -> Darling shell (PREVIEW)
+    anything else  -> normal Linux app for that file (xdg-open)
+
+No extra Python libraries needed — standard library only.
+Log file: ~/.local/share/sans-launcher/launcher.log
+Check runtimes:  ./sans-launcher --check
+Dry run (print the command, do not run it):  ./sans-launcher --dry-run file.exe
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+VERSION = "0.1.0"
+
+# On-demand packs. The base ISO stays small (0.9-1.2 GB target) by
+# NOT bundling these — the launcher fetches a pack only when you
+# turn it on. Sizes are estimates, not measured yet.
+PACKS = {
+    "windows": {
+        "provides": "Steam + Proton + Bottles + gamemode (full Windows Engine)",
+        "size": "~1-2 GB download",
+        "install": "sudo ./scripts/install-pack.sh windows",
+    },
+    "android": {
+        "provides": "Waydroid + Android image (Android .apk apps)",
+        "size": "~1 GB download",
+        "install": "sudo ./scripts/install-pack.sh android",
+    },
+    "mac": {
+        "provides": "Darling, built from source (Mac .dmg/.app, preview)",
+        "size": "~5 GB to build",
+        "install": "sudo ./scripts/install-pack.sh mac",
+    },
+}
+
+# Which pack provides the tool a handler needs, if any.
+# Wine core is in the base ISO; the windows pack adds Steam/Proton/Bottles.
+PACK_FOR_HANDLER = {
+    "waydroid-apk": "android",
+    "darling-dmg": "mac",
+    "darling-app": "mac",
+}
+
+LOG_DIR = Path.home() / ".local" / "share" / "sans-launcher"
+LOG_FILE = LOG_DIR / "launcher.log"
+
+
+def log(message):
+    """Write one line to the log file. Never crash because of logging."""
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(message + "\n")
+    except OSError:
+        pass
+    print(message)
+
+
+def notify(title, message, error=False):
+    """Show a small pop-up if zenity/kdialog is there, else print."""
+    log(f"{title}: {message}")
+    for tool, args in (
+        ("zenity", ["--error" if error else "--info", "--title", title, "--text", message]),
+        ("kdialog", ["--error" if error else "--msgbox", message]),
+    ):
+        if shutil.which(tool):
+            try:
+                subprocess.run([tool] + args, check=False, timeout=30)
+                return
+            except (OSError, subprocess.SubprocessError):
+                continue
+
+
+def check_runtimes():
+    """Return a dict of runtime name -> True if installed, else False."""
+    return {
+        "wine (Windows .exe/.msi)": bool(shutil.which("wine")),
+        "waydroid (Android .apk)": bool(shutil.which("waydroid")),
+        "darling (Mac .dmg/.app, preview)": bool(shutil.which("darling")),
+        "flatpak (Linux Flatpak)": bool(shutil.which("flatpak")),
+        "apt / pkexec (Linux .deb)": bool(shutil.which("apt") or shutil.which("pkexec")),
+    }
+
+
+def route_for(path):
+    """Pure routing: file path -> (handler, command, note).
+
+    Returns command as a list, or None when there is nothing safe to run.
+    This function does not run anything, so tests can call it directly.
+    """
+    p = Path(path)
+    name = p.name
+    lower = name.lower()
+
+    # A Mac .app is a folder, not a file. Check that first.
+    if lower.endswith(".app") and p.is_dir():
+        return (
+            "darling-app",
+            ["darling", "shell", str(p)],
+            "Mac app bundle. Darling is a preview — most Mac GUI apps do not work in 2026.",
+        )
+    if lower.endswith(".dmg"):
+        return (
+            "darling-dmg",
+            ["darling", "shell"],
+            "Mac disk image. Darling is a preview — open it in the Darling shell and install it there. Most Mac GUI apps do not work.",
+        )
+    if lower.endswith(".exe"):
+        return ("wine-exe", ["wine", str(p)], "Windows program, opening with Wine.")
+    if lower.endswith(".msi"):
+        return ("wine-msi", ["wine", "msiexec", "/i", str(p)], "Windows installer, opening with Wine.")
+    if lower.endswith(".apk"):
+        return (
+            "waydroid-apk",
+            ["waydroid", "app", "install", str(p)],
+            "Android app, installing into Waydroid. Waydroid must already be started.",
+        )
+    if lower.endswith(".deb"):
+        return (
+            "native-deb",
+            ["pkexec", "apt", "install", "-y", str(p)],
+            "Linux package, installing with the system installer.",
+        )
+    if lower.endswith(".appimage"):
+        return ("appimage", [str(p)], "Linux AppImage, making it runnable and opening it.")
+    if lower.endswith((".flatpak", ".flatpakref")):
+        return ("flatpak", ["flatpak", "install", "-y", str(p)], "Linux Flatpak, installing with Flatpak.")
+    if lower.endswith(".rpm"):
+        return (
+            "unsupported-rpm",
+            None,
+            "This is a Red Hat (.rpm) package. SansOS is Debian-based — use a .deb, Flatpak or AppImage version instead.",
+        )
+    # Fallback: let the desktop pick the normal app for this file.
+    return ("xdg-open", ["xdg-open", str(p)], "Opening with the normal Linux app for this file.")
+
+
+def required_tool(handler):
+    """Which program a handler needs, or None if it needs nothing extra."""
+    return {
+        "wine-exe": "wine",
+        "wine-msi": "wine",
+        "waydroid-apk": "waydroid",
+        "darling-dmg": "darling",
+        "darling-app": "darling",
+        "flatpak": "flatpak",
+        "native-deb": "pkexec",
+        "xdg-open": "xdg-open",
+    }.get(handler)
+
+
+def run_file(path, dry_run=False):
+    """Route one file and run it. Returns 0 on success, 1 on a problem."""
+    p = Path(path)
+    if not p.exists():
+        notify("File not found", f"There is no file at: {path}", error=True)
+        return 1
+
+    handler, command, note = route_for(p)
+    log(f"Sans Launcher {VERSION}: {p} -> {handler}")
+    log(f"Note: {note}")
+
+    if command is None:
+        notify("Cannot open this file", note, error=True)
+        return 1
+
+    # Dry run comes before the missing-tool check: it only shows
+    # which command routing picked, it does not need the tool installed.
+    if dry_run:
+        print("Dry run — would run:")
+        print(" ".join(command))
+        return 0
+
+    tool = required_tool(handler)
+    if tool and not shutil.which(tool):
+        pack = PACK_FOR_HANDLER.get(handler)
+        extra = ""
+        if pack:
+            extra = f" Install the '{pack}' pack: {PACKS[pack]['install']}"
+        elif handler in ("wine-exe", "wine-msi"):
+            extra = " Wine core is in the base ISO — if it is missing, the install is incomplete."
+        notify(
+            "Missing tool",
+            f"This file needs '{tool}', which is not installed. {note}{extra}",
+            error=True,
+        )
+        return 1
+
+    if handler == "appimage":
+        try:
+            os.chmod(p, 0o755)
+        except OSError as exc:
+            notify("Cannot run this file", f"Could not make it runnable: {exc}", error=True)
+            return 1
+
+    notify("Opening", note)
+    try:
+        result = subprocess.run(command, check=False)
+        if result.returncode != 0:
+            notify(
+                "It did not open cleanly",
+                f"'{p.name}' finished with code {result.returncode}. "
+                "Check the log at ~/.local/share/sans-launcher/launcher.log",
+                error=True,
+            )
+            return 1
+        return 0
+    except OSError as exc:
+        notify("Cannot open this file", f"Could not start it: {exc}", error=True)
+        return 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Sans Launcher — open Linux, Windows, Mac and Android apps from one place."
+    )
+    parser.add_argument("file", nargs="?", help="File to open (.exe, .apk, .deb, .dmg, ...)")
+    parser.add_argument("--check", action="store_true", help="List which runtimes are installed")
+    parser.add_argument("--packs", action="store_true", help="List on-demand packs and whether they are installed")
+    parser.add_argument("--dry-run", action="store_true", help="Print the command, do not run it")
+    parser.add_argument("--version", action="version", version=f"Sans Launcher {VERSION}")
+    args = parser.parse_args(argv)
+
+    if args.check:
+        print("Sans Launcher — runtimes installed:")
+        for name, found in check_runtimes().items():
+            print(f"  {'yes' if found else 'NO '}  {name}")
+        print("Mac support (Darling) is a preview. Most Mac GUI apps do not work.")
+        return 0
+
+    if args.packs:
+        print("Sans Launcher — on-demand packs (base ISO stays small on purpose):")
+        installed = {
+            "windows": bool(shutil.which("steam")),
+            "android": bool(shutil.which("waydroid")),
+            "mac": bool(shutil.which("darling")),
+        }
+        for name, info in PACKS.items():
+            state = "installed" if installed[name] else "not installed"
+            print(f"  {name} [{state}] — {info['provides']} ({info['size']})")
+            print(f"    Install: {info['install']}")
+        return 0
+
+    if not args.file:
+        parser.print_help()
+        print("\nExample: sans-launcher my-game.exe")
+        return 2
+
+    return run_file(args.file, dry_run=args.dry_run)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

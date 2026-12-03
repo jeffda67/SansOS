@@ -1,0 +1,11 @@
+# Windows app support — WINE CORE ONLY in the base ISO.
+# The full Windows Engine (Steam + Proton + Bottles + gamemode)
+# is an ON-DEMAND pack, installed later with:
+#   sudo ./scripts/install-pack.sh windows
+# Keeping it out of the base ISO is what keeps the ISO at 0.9-1.2 GB.
+# Anti-cheat games will NOT work under Wine/Proton. That is a
+# Wine limit, not a missing package.
+wine
+wine64
+wine32
+winetricks

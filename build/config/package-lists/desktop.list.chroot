@@ -1,0 +1,21 @@
+# labwc desktop — lightweight, NOT KDE Plasma.
+# labwc is a light Wayland compositor. No blur, no heavy effects,
+# low GPU use, works with Mesa/llvmpipe software rendering on old GPUs.
+# waybar = top bar, fuzzel = app launcher, foot = terminal,
+# pcmanfm = light file manager, swaybg = wallpaper, mako = notifications.
+# greetd + tuigreet = light login screen (no heavy display manager).
+# xdg-desktop-portal-wlr lets Wayland apps open files and share screens.
+labwc
+waybar
+fuzzel
+foot
+pcmanfm
+swaybg
+mako-notifier
+greetd
+tuigreet
+xdg-desktop-portal-wlr
+firefox-esr
+mousepad
+grim
+wl-clipboard

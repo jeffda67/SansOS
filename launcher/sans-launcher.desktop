@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sans Launcher
+Comment=Open Linux, Windows, Mac and Android apps from one place
+Exec=/usr/local/bin/sans-launcher %f
+Icon=application-x-executable
+Terminal=false
+Categories=Utility;System;
+MimeType=application/x-ms-dos-executable;application/x-debian-package;application/vnd.android.package-archive;application/x-apple-diskimage;application/x-executable;
+StartupNotify=true

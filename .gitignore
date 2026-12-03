@@ -1,0 +1,11 @@
+# Build output — never commit an ISO or live-build work files.
+*.iso
+*.hybrid.iso
+*.sha256
+build/cache/
+build/chroot/
+build/binary/
+build/config/includes.chroot/usr/local/bin/sans-launcher
+build/config/includes.chroot/usr/share/applications/sans-launcher.desktop
+__pycache__/
+*.pyc

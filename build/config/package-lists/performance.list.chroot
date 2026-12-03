@@ -1,0 +1,15 @@
+# Performance + old-hardware support.
+# zram-tools = compressed RAM swap, helps low-RAM PCs a lot.
+# mesa-vulkan-drivers + libvulkan1 = Vulkan for Wine/Proton games.
+# firmware-linux + firmware-misc-nonfree = Wi-Fi / GPU firmware
+#   for old laptops that would otherwise have no network or graphics.
+# intel-microcode + amd64-microcode = CPU microcode updates.
+# Priority 1 in this project is performance — this list is why.
+zram-tools
+mesa-vulkan-drivers
+libvulkan1
+vulkan-tools
+firmware-linux
+firmware-misc-nonfree
+intel-microcode
+amd64-microcode

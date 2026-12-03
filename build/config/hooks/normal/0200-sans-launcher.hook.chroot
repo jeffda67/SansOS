@@ -1,0 +1,29 @@
+#!/bin/sh
+# live-build chroot hook: check Sans Launcher is in place.
+# The launcher files are copied into the ISO by
+# build/config/includes.chroot/ (filled in by build-iso.sh
+# before `lb build` runs). This hook only checks they landed
+# and makes the launcher runnable. It does not fail the build
+# if the launcher is missing — the ISO is still usable — but
+# it prints a loud warning so the CI log shows it.
+set -e
+
+if [ -f /usr/local/bin/sans-launcher ]; then
+    chmod +x /usr/local/bin/sans-launcher
+    echo "SansOS: Sans Launcher found."
+else
+    echo "SansOS WARNING: /usr/local/bin/sans-launcher is missing."
+    echo "SansOS WARNING: build-iso.sh should have copied it from launcher/."
+fi
+
+if [ -f /usr/share/applications/sans-launcher.desktop ]; then
+    echo "SansOS: Sans Launcher desktop file found."
+else
+    echo "SansOS WARNING: sans-launcher.desktop is missing."
+fi
+
+# Default live user for the ISO.
+# live-config creates the live user; make sure sudo works for it.
+if [ -f /etc/sudoers.d/live ]; then
+    echo "SansOS: live sudoers file present."
+fi

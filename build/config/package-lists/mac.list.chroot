@@ -1,0 +1,13 @@
+# Mac app support: Darling.
+# There is intentionally NO package in this file.
+# Darling is not in Debian. It must be built from source
+# (see scripts/install-darling.sh). It is NOT installed in
+# the ISO by default because the build needs ~5 GB disk and
+# 4 GB RAM and takes a long time.
+#
+# The launcher still knows how to route .dmg / .app files.
+# If Darling is not installed, it says so plainly instead
+# of pretending the app opened.
+#
+# Packages Darling needs when you do build it (for reference):
+# cmake, clang, libsystemd-dev, libcap-dev, libfuse-dev
