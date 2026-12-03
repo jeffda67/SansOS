@@ -38,7 +38,7 @@ build-iso:
     - lb build
     - ls -lh ./*.iso ./*.hybrid.iso
     - ISO=$(ls -t ./*.iso ./*.hybrid.iso 2>/dev/null | head -n 1)
-    - test -n "$ISO" || (echo "ERROR: no ISO file was produced. Read the build log above." && exit 1)
+    - test -n "$ISO" || (echo "ERROR - no ISO file was produced, read the build log above" && exit 1)
     - sha256sum "$ISO" | tee "$ISO.sha256"
   artifacts:
     name: sansos-iso
