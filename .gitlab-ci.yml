@@ -1,0 +1,50 @@
+# SansOS — GitLab CI build (Debian 13 Trixie live-build)
+# Runs on GitLab.com shared runners with a real Debian image, so the
+# Ubuntu-mirror problems from GitHub Actions do not happen here.
+# The ISO is uploaded as a job artifact when the build goes green.
+# There is no ISO until this pipeline succeeds at least once.
+
+stages:
+  - build
+
+variables:
+  DEBIAN_FRONTEND: noninteractive
+
+build-iso:
+  stage: build
+  image: debian:trixie
+  timeout: 3h
+  before_script:
+    - apt-get update
+    - apt-get install -y live-build xorriso squashfs-tools debootstrap
+      syslinux-utils isolinux debian-archive-keyring python3 python3-yaml
+    - python3 -m py_compile launcher/sans-launcher launcher/test_launcher.py
+    - python3 launcher/test_launcher.py
+    - python3 -c "import yaml; yaml.safe_load(open('.gitlab-ci.yml')); print('CI YAML OK')"
+  script:
+    - mkdir -p build/config/includes.chroot/usr/local/bin
+    - mkdir -p build/config/includes.chroot/usr/share/applications
+    - cp launcher/sans-launcher build/config/includes.chroot/usr/local/bin/sans-launcher
+    - cp launcher/sans-launcher.desktop build/config/includes.chroot/usr/share/applications/sans-launcher.desktop
+    - chmod +x build/config/includes.chroot/usr/local/bin/sans-launcher
+    - chmod +x build/auto/config
+    - chmod +x build/config/hooks/normal/*.hook.chroot
+    - cd build
+    - lb clean || true
+    # --build-with-chroot false: shared runners are unprivileged
+    # containers, so live-build cannot mount inside a chroot. The job
+    # image IS trixie, so the host tools match the target exactly.
+    - lb config --build-with-chroot false
+    - lb build
+    - ls -lh ./*.iso ./*.hybrid.iso
+    - ISO=$(ls -t ./*.iso ./*.hybrid.iso 2>/dev/null | head -n 1)
+    - test -n "$ISO" || (echo "ERROR: no ISO file was produced. Read the build log above." && exit 1)
+    - sha256sum "$ISO" | tee "$ISO.sha256"
+  artifacts:
+    name: sansos-iso
+    paths:
+      - build/*.iso
+      - build/*.hybrid.iso
+      - build/*.iso.sha256
+      - build/*.hybrid.iso.sha256
+    expire_in: 14 days

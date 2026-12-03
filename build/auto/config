@@ -9,6 +9,9 @@
 # host's apt sources (archive.ubuntu.com), which has no Debian trixie.
 # Point every mirror at deb.debian.org. The workflow also installs
 # debian-archive-keyring so debootstrap can verify the Release file.
+# NOTE (2026-12-03, Run #5): the security mirror also defaulted to
+# Ubuntu (security.ubuntu.com 404 on trixie-security) — point the
+# security mirrors at deb.debian.org/debian-security too.
 # This file is run by `lb config` (via build-iso.sh or the CI workflow).
 # Do NOT run live-build on the small VM: no KVM, ~0.7 GB RAM free.
 set -e
@@ -17,7 +20,9 @@ lb config noauto \
   --distribution trixie \
   --mirror-bootstrap "http://deb.debian.org/debian/" \
   --mirror-chroot "http://deb.debian.org/debian/" \
+  --mirror-chroot-security "http://deb.debian.org/debian-security/" \
   --mirror-binary "http://deb.debian.org/debian/" \
+  --mirror-binary-security "http://deb.debian.org/debian-security/" \
   --archive-areas "main contrib non-free non-free-firmware" \
   --debian-installer live \
   --debian-installer-gui true \
