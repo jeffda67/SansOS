@@ -4,16 +4,20 @@
 # Wayland compositor — low RAM, low GPU, no blur / heavy effects,
 # software-render fallback via Mesa/llvmpipe on old GPUs.
 # Compression is zstd (not xz): faster to decompress, quicker boot.
-# NOTE (2026-12-03): --image-name was removed — the Ubuntu 24.04 runner's
-# live-build does not recognize it (Run #1/#2 failed: "lb config:
-# unrecognized option '--image-name'"). Output defaults to
-# live-image-amd64.hybrid.iso; the workflow finds it by glob.
+# NOTE (2026-12-03): explicit Debian mirrors — Run #3 failed because
+# live-build on the Ubuntu 24.04 runner defaults the mirror from the
+# host's apt sources (archive.ubuntu.com), which has no Debian trixie.
+# Point every mirror at deb.debian.org. The workflow also installs
+# debian-archive-keyring so debootstrap can verify the Release file.
 # This file is run by `lb config` (via build-iso.sh or the CI workflow).
 # Do NOT run live-build on the small VM: no KVM, ~0.7 GB RAM free.
 set -e
 
 lb config noauto \
   --distribution trixie \
+  --mirror-bootstrap "http://deb.debian.org/debian/" \
+  --mirror-chroot "http://deb.debian.org/debian/" \
+  --mirror-binary "http://deb.debian.org/debian/" \
   --archive-areas "main contrib non-free non-free-firmware" \
   --debian-installer live \
   --debian-installer-gui true \
