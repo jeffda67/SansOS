@@ -4,6 +4,10 @@
 # Wayland compositor — low RAM, low GPU, no blur / heavy effects,
 # software-render fallback via Mesa/llvmpipe on old GPUs.
 # Compression is zstd (not xz): faster to decompress, quicker boot.
+# NOTE (2026-12-03): --image-name was removed — the Ubuntu 24.04 runner's
+# live-build does not recognize it (Run #1/#2 failed: "lb config:
+# unrecognized option '--image-name'"). Output defaults to
+# live-image-amd64.hybrid.iso; the workflow finds it by glob.
 # This file is run by `lb config` (via build-iso.sh or the CI workflow).
 # Do NOT run live-build on the small VM: no KVM, ~0.7 GB RAM free.
 set -e
@@ -16,7 +20,6 @@ lb config noauto \
   --iso-volume "SansOS" \
   --iso-application "SansOS" \
   --iso-publisher "SansOS" \
-  --image-name "sansos" \
   --architectures amd64 \
   --linux-flavours amd64 \
   --bootappend-live "boot=live components quiet splash" \
