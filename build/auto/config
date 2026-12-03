@@ -3,7 +3,10 @@
 # Lightweight pivot (2026-12-03): NO KDE Plasma. labwc is a light
 # Wayland compositor — low RAM, low GPU, no blur / heavy effects,
 # software-render fallback via Mesa/llvmpipe on old GPUs.
-# Compression is zstd (not xz): faster to decompress, quicker boot.
+# Compression is xz (not zstd): the GitLab runner's live-build rejected
+# --compression zstd ("invalid value for LB_COMPRESSION", pipeline
+# #3150584995, 2026-12-03). xz is accepted everywhere and makes a
+# smaller ISO; decompression is slower than zstd but still quick.
 # NOTE (2026-12-03): explicit Debian mirrors — Run #3 failed because
 # live-build on the Ubuntu 24.04 runner defaults the mirror from the
 # host's apt sources (archive.ubuntu.com), which has no Debian trixie.
@@ -35,5 +38,5 @@ lb config noauto \
   --memtest none \
   --win32-loader false \
   --checksums sha256 \
-  --compression zstd \
+  --compression xz \
   "${@}"
